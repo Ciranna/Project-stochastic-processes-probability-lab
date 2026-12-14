@@ -1,0 +1,22 @@
+import {describe,it,expect} from 'vitest';
+import {binomialPMF,poissonPMF,comparison,validate} from '../src/poissonLimit.js';
+describe('multinomial marginal and Poisson rare-event limit',()=>{
+ it('Poisson zero parameter is a point mass at zero',()=>{expect(poissonPMF(0,0)).toBe(1);expect(poissonPMF(1,0)).toBe(0)});
+ it('binomial endpoint probabilities',()=>{expect(binomialPMF(0,10,0)).toBe(1);expect(binomialPMF(10,10,1)).toBe(1);expect(binomialPMF(2,10,0)).toBe(0)});
+ it('binomial n=2 p=0.5 has familiar PMF',()=>{expect(binomialPMF(1,2,.5)).toBeCloseTo(.5,12)});
+ it('binomial probabilities sum to one',()=>{let sum=0;for(let k=0;k<=50;k++)sum+=binomialPMF(k,50,.17);expect(sum).toBeCloseTo(1,10)});
+ it('Poisson probabilities sum to one',()=>{let sum=0;for(let k=0;k<=60;k++)sum+=poissonPMF(k,4);expect(sum).toBeCloseTo(1,10)});
+ it('Poisson mass at zero equals exp(-lambda)',()=>expect(poissonPMF(0,3)).toBeCloseTo(Math.exp(-3),12));
+ it('the marginal mean stays lambda',()=>expect(comparison(100,3).meanBinomial).toBe(3));
+ it('the marginal variance tends to lambda',()=>expect(comparison(100000,3).varianceBinomial).toBeCloseTo(3,3));
+ it('fixed k binomial mass converges to Poisson',()=>{const q=poissonPMF(3,4);expect(Math.abs(binomialPMF(3,100000,4/100000)-q)).toBeLessThan(0.00001)});
+ it('distance shrinks for increasing n at lambda=2',()=>{const a=comparison(10,2,20),b=comparison(100,2,20),c=comparison(1000,2,20);expect(a.tvUpper).toBeGreaterThan(b.tvUpper);expect(b.tvUpper).toBeGreaterThan(c.tvUpper)});
+ it('distance is between certified bounds',()=>{const v=comparison(100,3,18);expect(v.tvLower).toBeLessThanOrEqual(v.tvUpper);expect(v.tvUpper).toBeLessThanOrEqual(1)});
+ it('Le Cam upper bound decreases as n grows',()=>expect(comparison(100,2).leCamBound).toBeGreaterThan(comparison(1000,2).leCamBound));
+ it('degenerate lambda=0 matches exactly',()=>{const v=comparison(100,0,10);expect(v.tvUpper).toBeCloseTo(0,12)});
+ it('rejects n below lambda',()=>expect(()=>validate(3,4)).toThrow());
+ it('rejects fractional n',()=>expect(()=>validate(2.5,1)).toThrow());
+ it('rejects negative lambda',()=>expect(()=>comparison(100,-1)).toThrow());
+ it('rejects invalid maxK',()=>expect(()=>comparison(100,2,201)).toThrow());
+ it('handles p=1',()=>expect(binomialPMF(5,5,1)).toBe(1));
+});

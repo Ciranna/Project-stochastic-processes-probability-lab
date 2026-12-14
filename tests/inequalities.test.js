@@ -1,0 +1,24 @@
+import {describe,it,expect} from 'vitest';
+import {examples,distributionTail,inequalityComparison,inequalityCurve} from '../src/inequalities.js';
+describe('Markov and Chebyshev inequalities',()=>{
+ it('has the correct three-point moments',()=>{expect(examples.threePoint.mean).toBe(2);expect(examples.threePoint.variance).toBe(4)});
+ it('discrete Markov exact event',()=>expect(distributionTail('threePoint',3)).toBeCloseTo(1/6));
+ it('discrete Chebyshev exact event',()=>expect(distributionTail('threePoint',3,'chebyshev')).toBeCloseTo(1/6));
+ it('includes equality at threshold',()=>expect(distributionTail('threePoint',2)).toBeCloseTo(2/3));
+ it('uniform Markov event',()=>expect(distributionTail('uniform',3)).toBeCloseTo(.5));
+ it('uniform Chebyshev event',()=>expect(distributionTail('uniform',2,'chebyshev')).toBeCloseTo(1/3));
+ it('uniform tails vanish beyond support',()=>expect(distributionTail('uniform',7)).toBe(0));
+ it('exponential Markov tail',()=>expect(distributionTail('exponential',2)).toBeCloseTo(Math.exp(-1)));
+ it('exponential Chebyshev tail at 2',()=>expect(distributionTail('exponential',2,'chebyshev')).toBeCloseTo(Math.exp(-2)));
+ it('exponential Chebyshev two tails at 1',()=>expect(distributionTail('exponential',1,'chebyshev')).toBeCloseTo(1-Math.exp(-.5)+Math.exp(-1.5)));
+ it('raw Markov bound is mean/threshold',()=>expect(inequalityComparison('uniform',2).rawBound).toBe(1.5));
+ it('raw Chebyshev bound is variance/threshold squared',()=>expect(inequalityComparison('uniform',2,'chebyshev').rawBound).toBe(.75));
+ it('caps plotted bound at one',()=>expect(inequalityComparison('uniform',.1).bound).toBe(1));
+ it('inequalities hold across distributions and thresholds',()=>{for(const key of Object.keys(examples))for(const kind of ['markov','chebyshev'])for(const t of [.01,.1,.5,1,1.9,2,2.1,3,4,6,10])expect(inequalityComparison(key,t,kind).holds).toBe(true)});
+ it('generates curve with finite entries',()=>{const rows=inequalityCurve('exponential','chebyshev');expect(rows).toHaveLength(80);expect(rows.every(r=>Number.isFinite(r.probability))).toBe(true)});
+ it('rejects zero threshold',()=>expect(()=>distributionTail('uniform',0)).toThrow(RangeError));
+ it('rejects NaN',()=>expect(()=>inequalityComparison('uniform',NaN)).toThrow(RangeError));
+ it('rejects unknown distribution',()=>expect(()=>distributionTail('unknown',1)).toThrow(RangeError));
+ it('rejects unknown inequality',()=>expect(()=>distributionTail('uniform',1,'other')).toThrow(RangeError));
+ it('rejects invalid curve range',()=>expect(()=>inequalityCurve('uniform','markov',2,1)).toThrow(RangeError));
+});

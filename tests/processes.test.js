@@ -1,0 +1,23 @@
+import {describe,it,expect} from 'vitest';
+import {simulate,theoreticalMoments,normal,sampleSummary} from '../src/processes.js';
+const p={s0:100,x0:30,mu:.08,sigmaG:.2,theta:2,level:10,sigmaO:3,horizon:4,steps:40,paths:5};
+describe('exact-transition stochastic process simulation',()=>{
+ it('generates the requested number of trajectories',()=>{const r=simulate(p);expect(r.gbm).toHaveLength(5);expect(r.ou).toHaveLength(5);expect(r.times).toHaveLength(41);});
+ it('starts at initial values',()=>{const r=simulate(p);expect(r.gbm[0][0]).toBe(100);expect(r.ou[0][0]).toBe(30);});
+ it('uses the correct final time',()=>expect(simulate(p).times.at(-1)).toBeCloseTo(4));
+ it('GBM remains strictly positive',()=>expect(simulate(p).gbm.flat().every(x=>x>0)).toBe(true));
+ it('zero-volatility GBM follows deterministic exponential growth',()=>{const r=simulate({...p,sigmaG:0});expect(r.gbm[0].at(-1)).toBeCloseTo(100*Math.exp(.08*4),8);});
+ it('zero-noise OU follows deterministic mean reversion',()=>{const r=simulate({...p,sigmaO:0});expect(r.ou[0].at(-1)).toBeCloseTo(10+20*Math.exp(-8),8);});
+ it('zero-time theoretical variance is zero',()=>{const m=theoreticalMoments(p,0);expect(m.gbmVariance).toBe(0);expect(m.ouVariance).toBe(0);});
+ it('GBM theoretical mean and variance match formulas',()=>{const m=theoreticalMoments(p,2);expect(m.gbmMean).toBeCloseTo(100*Math.exp(.16));expect(m.gbmVariance).toBeCloseTo(10000*Math.exp(.32)*Math.expm1(.08));});
+ it('OU mean approaches long-run mean',()=>expect(theoreticalMoments(p,20).ouMean).toBeCloseTo(10,8));
+ it('OU variance approaches stationary variance',()=>expect(theoreticalMoments(p,20).ouVariance).toBeCloseTo(9/4,8));
+ it('rejects invalid GBM initial value',()=>expect(()=>simulate({...p,s0:0})).toThrow());
+ it('rejects negative OU reversion speed',()=>expect(()=>simulate({...p,theta:-1})).toThrow());
+ it('rejects fractional step count',()=>expect(()=>simulate({...p,steps:1.5})).toThrow());
+ it('rejects excessive trajectory count',()=>expect(()=>simulate({...p,paths:101})).toThrow());
+ it('rejects non-finite parameters',()=>expect(()=>simulate({...p,mu:Infinity})).toThrow());
+ it('rejects negative theoretical time',()=>expect(()=>theoreticalMoments(p,-1)).toThrow());
+ it('computes empirical terminal moments',()=>expect(sampleSummary([[1,2],[1,4]])).toEqual({mean:3,variance:1}));
+ it('normal generator is finite with deterministic uniforms',()=>expect(Number.isFinite(normal(()=>.5))).toBe(true));
+});
